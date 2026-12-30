@@ -233,7 +233,7 @@
 
                         <!-- 影片容器 -->
                         <div id="video-wrapper" class="hidden relative w-full max-w-2xl bg-slate-900 rounded-2xl border-3 border-slate-900 shadow-[4px_4px_0_#1e293b] overflow-hidden">
-                            <video id="q-video" controls playsinline class="w-full max-h-[440px] mx-auto block"></video>
+                            <video id="q-video" controls playsinline preload="auto" class="w-full max-h-[440px] mx-auto block"></video>
                         </div>
 
                         <!-- 備用文字卡片 -->
@@ -294,7 +294,7 @@
                             <div class="w-full max-w-xl bg-slate-100 rounded-2xl border-3 border-slate-900 shadow-[4px_4px_0_#1e293b] overflow-hidden cursor-zoom-in" onclick="openImageModal(document.getElementById('exp-image').src)">
                                 <img id="exp-image" src="" alt="解析圖" class="w-full h-auto max-h-[460px] object-contain mx-auto block">
                             </div>
-                            <p class="text-sm font-bold text-slate-600 mt-2"><i class="fa-solid fa-magnifying-glass-plus mr-1"></i>點擊解析圖可放大檢視破綻</p>
+                            <p id="exp-image-caption" class="text-sm font-bold text-slate-600 mt-2"><i class="fa-solid fa-magnifying-glass-plus mr-1"></i>點擊解析圖可放大檢視破綻</p>
                         </div>
 
                         <div class="comic-card-sm bg-amber-50 p-5 sm:p-6">
@@ -386,27 +386,72 @@
          * 1. 原始檔名與 NFC/NFD 正規化（解決 macOS 中文檔名組合字元問題）
          * 2. 常見子資料夾（images/, img/, media/, assets/, ./）
          * 3. 常見副檔名互換（.jpg, .jpeg, .png, .webp）
+         * 精簡後的媒體路徑產生器：
+         * 直接指向 static/images/ 或 static/videos/，避免瀏覽器浪費時間嘗試錯誤路徑
          */
+        // function buildMediaCandidates(filename, isVideo = false) {
+        //     if (!filename) return [];
+        //     const clean = String(filename).trim();
+        //     const nfc = clean.normalize('NFC');
+        //     const nfd = clean.normalize('NFD');
+        //     const baseNames = Array.from(new Set([clean, nfc, nfd]));
+
+        //     const extRegex = /\.(jpg|jpeg|png|webp|mp4|webm)$/i;
+        //     const stem = clean.replace(extRegex, '');
+        //     const exts = isVideo ? ['.mp4', '.webm'] : ['.jpg', '.jpeg', '.png', '.webp'];
+
+        //     const variants = new Set(baseNames);
+        //     exts.forEach(ext => {
+        //         variants.add(`${stem}${ext}`);
+        //         variants.add(`${stem}${ext.toUpperCase()}`);
+        //     });
+
+        //     const folders = ['static/','./', 'static/images/', 'static/videos/', 'media/', 'assets/'];
+        //     const candidates = [];
+
+        //     folders.forEach(folder => {
+        //         variants.forEach(name => {
+        //             const rawPath = `${folder}${name}`;
+        //             candidates.push(rawPath);
+        //             try {
+        //                 const encodedPath = encodeURI(rawPath);
+        //                 if (encodedPath !== rawPath) candidates.push(encodedPath);
+        //             } catch (_) {}
+        //         });
+        //     });
+
+        //     return Array.from(new Set(candidates));
+        // }
         function buildMediaCandidates(filename, isVideo = false) {
             if (!filename) return [];
             const clean = String(filename).trim();
-            const nfc = clean.normalize('NFC');
-            const nfd = clean.normalize('NFD');
-            const baseNames = Array.from(new Set([clean, nfc, nfd]));
+            // 若題庫已寫完整路徑或網址，直接使用，不再加資料夾
+            if (/^(https?:)?\/\//i.test(clean) || clean.startsWith('/') || clean.includes('/')) {
+                return [clean, encodeURI(clean)];
+            }
 
+            // 中文檔名正規化（解決 macOS / Windows 傳檔後 NFC、NFD 不一致）
+            const baseNames = Array.from(new Set([
+                clean,
+                clean.normalize('NFC'),
+                clean.normalize('NFD')
+            ]));
+
+            // 副檔名容錯：解析1.jpg 找不到時，也試 .jpeg / .png / .webp / 大寫副檔名
             const extRegex = /\.(jpg|jpeg|png|webp|mp4|webm)$/i;
             const stem = clean.replace(extRegex, '');
             const exts = isVideo ? ['.mp4', '.webm'] : ['.jpg', '.jpeg', '.png', '.webp'];
-
             const variants = new Set(baseNames);
             exts.forEach(ext => {
                 variants.add(`${stem}${ext}`);
                 variants.add(`${stem}${ext.toUpperCase()}`);
             });
 
-            const folders = ['static/','./', 'static/images/', 'static/videos/', 'media/', 'assets/'];
+            // 路徑容錯：優先原本的 static/，再試同層與常見圖片資料夾
+            const folders = isVideo
+                ? ['static/videos/', './', 'videos/', 'static/', 'media/', 'assets/']
+                : ['static/images/', './', 'images/', 'img/', 'static/', 'media/', 'assets/'];
             const candidates = [];
-
             folders.forEach(folder => {
                 variants.forEach(name => {
                     const rawPath = `${folder}${name}`;
@@ -420,30 +465,37 @@
 
             return Array.from(new Set(candidates));
         }
-
         /**
          * 圖片自動容錯載入器
          */
         function loadImageWithFallback(imgEl, filename, onAllFailed) {
             const candidates = buildMediaCandidates(filename, false);
             let idx = 0;
+            // 每次載入給一個編號，避免上一題圖片的 onload / onerror 蓋掉這一題
+            const loadToken = String(Date.now()) + '-' + Math.random();
+            imgEl.dataset.loadToken = loadToken;
+            const isCurrent = () => imgEl.dataset.loadToken === loadToken;
 
             imgEl.onload = () => {
-                imgEl.dataset.loaded = 'true';
+                if (isCurrent()) imgEl.dataset.loaded = 'true';
             };
 
             imgEl.onerror = () => {
+                if (!isCurrent()) return;
                 idx++;
                 if (idx < candidates.length) {
                     imgEl.src = candidates[idx];
                 } else {
                     imgEl.dataset.loaded = 'false';
+                    console.warn(`圖片載入失敗：${filename}，已嘗試路徑：`, candidates);
                     if (typeof onAllFailed === 'function') onAllFailed(filename);
                 }
             };
 
             imgEl.dataset.loaded = 'false';
             if (candidates.length > 0) {
+                // 先清掉舊圖，避免 src 相同時瀏覽器不重新觸發載入事件
+                imgEl.removeAttribute('src');
                 imgEl.src = candidates[0];
             } else if (typeof onAllFailed === 'function') {
                 onAllFailed(filename);
@@ -1065,8 +1117,16 @@
             const expImg = document.getElementById('exp-image');
             if (q.explainImage) {
                 expImgContainer.classList.remove('hidden');
-                loadImageWithFallback(expImg, q.explainImage, () => {
-                    expImgContainer.classList.add('hidden');
+                expImg.classList.remove('hidden');
+                expImg.classList.add('block');
+                document.getElementById('exp-image-caption').innerHTML =
+                    '<i class="fa-solid fa-magnifying-glass-plus mr-1"></i>點擊解析圖可放大檢視破綻';
+                loadImageWithFallback(expImg, q.explainImage, (fname) => {
+                    // 不要默默隱藏，顯示找不到的檔名方便檢查路徑
+                    expImg.classList.add('hidden');
+                    expImg.classList.remove('block');
+                    document.getElementById('exp-image-caption').textContent =
+                        `找不到解析圖：${fname}（請確認檔案放在 static/images/、images/，或與 HTML 同一層）`;
                 });
             } else {
                 expImgContainer.classList.add('hidden');
