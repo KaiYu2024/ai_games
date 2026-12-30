@@ -1,0 +1,1118 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>真假訊息與 AI 辨識大考驗 - 插畫動態互動測驗</title>
+    <!-- 載入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 載入 Google Fonts (Noto Sans TC) -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet">
+    <!-- 載入 Font Awesome 圖示 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background-color: #FFFDF5;
+            background-image: radial-gradient(#FDE68A 1.5px, transparent 1.5px);
+            background-size: 28px 28px;
+            color: #1E293B;
+            font-size: 19px;
+        }
+        /* 插畫手繪感粗邊框與立體陰影 */
+        .comic-card {
+            border: 3px solid #1E293B;
+            box-shadow: 6px 6px 0px #1E293B;
+            border-radius: 24px;
+            background-color: #FFFFFF;
+        }
+        .comic-card-sm {
+            border: 3px solid #1E293B;
+            box-shadow: 4px 4px 0px #1E293B;
+            border-radius: 18px;
+        }
+        .comic-btn {
+            border: 3px solid #1E293B;
+            box-shadow: 0px 5px 0px #1E293B;
+            border-radius: 18px;
+            transition: all 0.15s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        .comic-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0px 7px 0px #1E293B;
+        }
+        .comic-btn:active {
+            transform: translateY(4px);
+            box-shadow: 0px 1px 0px #1E293B;
+        }
+        /* 插畫動態：彈跳進場與輕微漂浮 */
+        @keyframes popIn {
+            0% {
+                opacity: 0;
+                transform: scale(0.92) translateY(18px);
+            }
+            70% {
+                transform: scale(1.02) translateY(-4px);
+            }
+            100% {
+                opacity: 1;
+                transform: scale(1) translateY(0);
+            }
+        }
+        @keyframes floatSlow {
+            0%, 100% { transform: translateY(0px) rotate(-1deg); }
+            50% { transform: translateY(-8px) rotate(1.5deg); }
+        }
+        .animate-pop {
+            animation: popIn 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+        }
+        .animate-float {
+            animation: floatSlow 3.5s ease-in-out infinite;
+        }
+        .sticker-badge {
+            border: 2.5px solid #1E293B;
+            box-shadow: 2px 2px 0px #1E293B;
+        }
+        ::-webkit-scrollbar { width: 10px; }
+        ::-webkit-scrollbar-track { background: #FEF3C7; }
+        ::-webkit-scrollbar-thumb {
+            background: #F59E0B;
+            border: 2px solid #1E293B;
+            border-radius: 99px;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- 頂部導覽列 -->
+    <header class="bg-amber-300 border-b-4 border-slate-900 sticky top-0 z-30 shadow-sm">
+        <div class="max-w-4xl mx-auto px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
+            <button onclick="goHome()" class="flex items-center space-x-3 text-left group">
+                <div class="w-12 h-12 rounded-2xl bg-white border-3 border-slate-900 shadow-[3px_3px_0_#1e293b] text-indigo-600 flex items-center justify-center text-2xl transition-transform group-hover:rotate-6">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight leading-tight">真假辨識大冒險</h1>
+                    <p class="text-sm text-slate-800 font-bold">訊息防詐 × AI 照騙鑑定</p>
+                </div>
+            </button>
+
+            <!-- 分數與進度標籤（測驗中顯示） -->
+            <div id="header-stats" class="hidden flex items-center space-x-2 sm:space-x-3 text-base sm:text-lg font-black">
+                <span id="mode-badge" class="sticker-badge bg-white text-indigo-700 px-3 py-1 rounded-full hidden sm:inline-block">
+                    訊息辨識
+                </span>
+                <span class="sticker-badge bg-sky-200 text-slate-900 px-3.5 py-1 rounded-full">
+                    第 <span id="current-q-num">1</span> / 5 題
+                </span>
+                <span class="sticker-badge bg-emerald-300 text-slate-900 px-3.5 py-1 rounded-full">
+                    得分: <span id="current-score">0</span>
+                </span>
+            </div>
+        </div>
+        <!-- 頂部動態進度條 -->
+        <div id="progress-container" class="hidden w-full bg-amber-100 h-3 border-t-2 border-slate-900">
+            <div id="progress-bar" class="bg-emerald-400 h-full transition-all duration-500 ease-out border-r-2 border-slate-900" style="width: 20%;"></div>
+        </div>
+    </header>
+
+    <!-- 主要內容區塊 -->
+    <main class="flex-grow flex items-center justify-center p-4 sm:p-6">
+        <div class="w-full max-w-4xl">
+
+            <!-- 1. 歡迎首頁畫面（雙模式選擇） -->
+            <section id="start-screen" class="animate-pop">
+                <div class="comic-card overflow-hidden bg-white">
+                    <div class="bg-sky-200 p-7 sm:p-10 text-center border-b-4 border-slate-900 relative overflow-hidden">
+                        <div class="hidden sm:block absolute top-6 left-8 text-5xl animate-float select-none">🔍</div>
+                        <div class="hidden sm:block absolute bottom-6 right-8 text-5xl animate-float select-none" style="animation-delay: 1s;">🤖</div>
+                        <div class="hidden sm:block absolute top-8 right-12 text-4xl animate-float select-none" style="animation-delay: 0.5s;">🛡️</div>
+
+                        <span class="sticker-badge inline-block bg-amber-300 text-slate-900 text-base font-black px-5 py-1.5 rounded-full mb-4">
+                            長輩友善・大字插畫互動版
+                        </span>
+                        <h2 class="text-3xl sm:text-5xl font-black text-slate-900 mb-4 leading-snug">
+                            眼力大挑戰！<br>今天你想挑戰哪一關？
+                        </h2>
+                        <p class="text-slate-800 max-w-2xl mx-auto text-lg sm:text-xl font-bold leading-relaxed">
+                            每輪隨機抽出題目，答完馬上為你揭曉破綻與查核真相！
+                        </p>
+                    </div>
+
+                    <!-- 兩大關卡選擇按鈕 -->
+                    <div class="p-6 sm:p-8 grid grid-cols-1 md:grid-cols-2 gap-6 bg-amber-50/50">
+                        <div class="comic-card-sm bg-emerald-50 p-6 flex flex-col justify-between text-center hover:-translate-y-1 transition-transform">
+                            <div>
+                                <div class="w-20 h-20 mx-auto mb-4 rounded-full bg-emerald-300 border-3 border-slate-900 shadow-[3px_3px_0_#1e293b] flex items-center justify-center text-4xl">
+                                    📱
+                                </div>
+                                <h3 class="text-2xl sm:text-3xl font-black text-slate-900 mb-2">真假訊息辨識</h3>
+                                <p class="text-slate-700 text-lg font-medium leading-relaxed mb-6">
+                                    LINE 謠言、釣魚簡訊、銀行帳單與中獎通知，你能分辨哪些是真的、哪些是詐騙嗎？
+                                </p>
+                            </div>
+                            <button onclick="startGame('message')" class="comic-btn w-full py-4 px-6 bg-emerald-400 hover:bg-emerald-300 text-slate-900 font-black text-2xl flex items-center justify-center gap-2">
+                                <span>挑戰訊息關卡</span>
+                                <i class="fa-solid fa-play"></i>
+                            </button>
+                        </div>
+
+                        <div class="comic-card-sm bg-violet-50 p-6 flex flex-col justify-between text-center hover:-translate-y-1 transition-transform">
+                            <div>
+                                <div class="w-20 h-20 mx-auto mb-4 rounded-full bg-violet-300 border-3 border-slate-900 shadow-[3px_3px_0_#1e293b] flex items-center justify-center text-4xl">
+                                    🤖
+                                </div>
+                                <h3 class="text-2xl sm:text-3xl font-black text-slate-900 mb-2">AI 照片與影片</h3>
+                                <p class="text-slate-700 text-lg font-medium leading-relaxed mb-6">
+                                    淹水街景、名人騎車與說話影片，哪些是真實拍攝？哪些是 AI 電腦合成的假畫面？
+                                </p>
+                            </div>
+                            <button onclick="startGame('ai')" class="comic-btn w-full py-4 px-6 bg-violet-400 hover:bg-violet-300 text-white font-black text-2xl flex items-center justify-center gap-2">
+                                <span>挑戰 AI 關卡</span>
+                                <i class="fa-solid fa-wand-magic-sparkles"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="px-6 py-4 bg-white border-t-3 border-slate-900 text-center space-y-1">
+                        <p class="text-base text-slate-700 font-bold">
+                            💡 小提醒：已加入「自動路徑容錯」，會依序嘗試同層、<code>./images/</code>、<code>./media/</code> 與不同副檔名。
+                        </p>
+                        <p class="text-sm text-slate-500 font-bold">
+                            若在雲端預覽環境開啟且未上傳本機圖檔，系統會自動顯示「畫面內容描述卡」方便作答。
+                        </p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 2. 測驗題目畫面 -->
+            <section id="quiz-screen" class="hidden animate-pop">
+                <div class="comic-card overflow-hidden">
+                    <div class="px-5 py-4 bg-amber-100 border-b-4 border-slate-900 flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-3">
+                            <span id="q-category" class="sticker-badge text-base font-black px-3.5 py-1 rounded-full bg-white text-slate-900">分類</span>
+                            <h3 id="q-title" class="font-black text-slate-900 text-xl sm:text-2xl">題目標題</h3>
+                        </div>
+                        <span class="text-base text-slate-800 font-bold">仔細看看細節喔！</span>
+                    </div>
+
+                    <!-- 圖片 / 影片展示區 -->
+                    <div class="p-4 sm:p-6 bg-sky-50 flex flex-col items-center justify-center border-b-4 border-slate-900 gap-4">
+                        <!-- 單圖容器 -->
+                        <div id="image-wrapper" class="relative w-full max-w-2xl bg-white rounded-2xl border-3 border-slate-900 shadow-[4px_4px_0_#1e293b] overflow-hidden cursor-zoom-in group" onclick="openImageModal(document.getElementById('q-image').src)">
+                            <img id="q-image" src="" alt="題目圖片" class="w-full h-auto max-h-[440px] object-contain mx-auto block">
+                            <div class="absolute bottom-3 right-3 bg-slate-900/85 text-white text-base font-bold px-3.5 py-1.5 rounded-xl flex items-center gap-2">
+                                <i class="fa-solid fa-magnifying-glass-plus"></i> 點擊放大
+                            </div>
+                        </div>
+
+                        <!-- A / B 雙圖對決容器 -->
+                        <div id="ab-wrapper" class="hidden w-full grid grid-cols-1 md:grid-cols-2 gap-5">
+                            <div class="bg-white rounded-2xl border-3 border-slate-900 shadow-[4px_4px_0_#1e293b] overflow-hidden flex flex-col">
+                                <div class="bg-amber-200 px-4 py-2 border-b-3 border-slate-900 font-black text-xl text-slate-900 flex items-center justify-between">
+                                    <span>選項 A</span>
+                                    <span class="text-sm font-bold text-slate-700"><i class="fa-solid fa-magnifying-glass-plus mr-1"></i>點圖放大</span>
+                                </div>
+                                <div class="relative flex-grow flex items-center justify-center bg-slate-100 cursor-zoom-in min-h-[240px]" onclick="openImageModal(document.getElementById('ab-img-a').src)">
+                                    <img id="ab-img-a" src="" alt="選項 A 圖片" class="w-full h-64 sm:h-72 object-contain block">
+                                </div>
+                                <div id="ab-a-missing" class="hidden p-3 bg-amber-50 border-t-2 border-slate-900 text-sm font-bold text-slate-700"></div>
+                            </div>
+
+                            <div class="bg-white rounded-2xl border-3 border-slate-900 shadow-[4px_4px_0_#1e293b] overflow-hidden flex flex-col">
+                                <div class="bg-sky-200 px-4 py-2 border-b-3 border-slate-900 font-black text-xl text-slate-900 flex items-center justify-between">
+                                    <span>選項 B</span>
+                                    <span class="text-sm font-bold text-slate-700"><i class="fa-solid fa-magnifying-glass-plus mr-1"></i>點圖放大</span>
+                                </div>
+                                <div class="relative flex-grow flex items-center justify-center bg-slate-100 cursor-zoom-in min-h-[240px]" onclick="openImageModal(document.getElementById('ab-img-b').src)">
+                                    <img id="ab-img-b" src="" alt="選項 B 圖片" class="w-full h-64 sm:h-72 object-contain block">
+                                </div>
+                                <div id="ab-b-missing" class="hidden p-3 bg-sky-50 border-t-2 border-slate-900 text-sm font-bold text-slate-700"></div>
+                            </div>
+                        </div>
+
+                        <!-- 影片容器 -->
+                        <div id="video-wrapper" class="hidden relative w-full max-w-2xl bg-slate-900 rounded-2xl border-3 border-slate-900 shadow-[4px_4px_0_#1e293b] overflow-hidden">
+                            <video id="q-video" controls playsinline class="w-full max-h-[440px] mx-auto block"></video>
+                        </div>
+
+                        <!-- 備用文字卡片 -->
+                        <div id="fallback-card" class="hidden w-full max-w-2xl bg-white rounded-2xl border-3 border-dashed border-slate-700 p-6 text-left shadow-sm">
+                            <div class="flex flex-wrap items-center justify-between gap-2 mb-4 pb-3 border-b-2 border-slate-200">
+                                <span class="sticker-badge text-base font-bold text-slate-900 bg-amber-200 px-3.5 py-1 rounded-full">
+                                    <i class="fa-regular fa-image mr-1"></i> 找不到檔案：<span id="fallback-filename"></span>
+                                </span>
+                                <span class="text-base text-slate-500 font-bold">畫面內容描述</span>
+                            </div>
+                            <p id="fallback-text" class="text-slate-800 text-lg sm:text-xl leading-loose whitespace-pre-line font-bold"></p>
+                        </div>
+                    </div>
+
+                    <!-- 作答按鈕區 -->
+                    <div class="p-6 sm:p-8 bg-white">
+                        <p id="quiz-prompt" class="text-center font-black text-slate-900 mb-6 text-xl sm:text-2xl leading-relaxed">
+                            請問這則訊息是 <span class="text-emerald-700">真的</span> 還是 <span class="text-rose-600">假的</span>？
+                        </p>
+                        <div id="msg-buttons" class="grid grid-cols-2 gap-4 sm:gap-6 max-w-xl mx-auto">
+                            <button onclick="submitAnswer(true)" class="comic-btn py-5 px-4 bg-emerald-400 hover:bg-emerald-300 text-slate-900 font-black text-2xl sm:text-3xl flex flex-col sm:flex-row items-center justify-center gap-2">
+                                <i class="fa-solid fa-circle-check text-3xl"></i>
+                                <span>真訊息</span>
+                            </button>
+                            <button onclick="submitAnswer(false)" class="comic-btn py-5 px-4 bg-rose-400 hover:bg-rose-300 text-white font-black text-2xl sm:text-3xl flex flex-col sm:flex-row items-center justify-center gap-2">
+                                <i class="fa-solid fa-circle-xmark text-3xl"></i>
+                                <span>假訊息</span>
+                            </button>
+                        </div>
+                        <div id="ab-buttons" class="hidden grid grid-cols-2 gap-4 sm:gap-6 max-w-xl mx-auto">
+                            <button onclick="submitABAnswer('A')" class="comic-btn py-5 px-4 bg-amber-300 hover:bg-amber-200 text-slate-900 font-black text-2xl sm:text-3xl flex items-center justify-center gap-2">
+                                <span id="btn-ab-a-label">選 A 是 AI 假圖</span>
+                            </button>
+                            <button onclick="submitABAnswer('B')" class="comic-btn py-5 px-4 bg-sky-300 hover:bg-sky-200 text-slate-900 font-black text-2xl sm:text-3xl flex items-center justify-center gap-2">
+                                <span id="btn-ab-b-label">選 B 是 AI 假圖</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 3. 回答後的解釋畫面 -->
+            <section id="explanation-screen" class="hidden animate-pop">
+                <div class="comic-card overflow-hidden">
+                    <div id="result-banner" class="p-6 text-slate-900 border-b-4 border-slate-900 flex items-center justify-between gap-4">
+                        <div class="flex items-center gap-4">
+                            <div id="result-icon" class="w-16 h-16 rounded-full bg-white border-3 border-slate-900 shadow-[3px_3px_0_#1e293b] flex items-center justify-center text-3xl shrink-0"></div>
+                            <div>
+                                <h3 id="result-heading" class="text-2xl sm:text-3xl font-black">答對了！</h3>
+                                <p id="result-subtext" class="text-lg sm:text-xl font-bold mt-1">正確答案</p>
+                            </div>
+                        </div>
+                        <span id="answer-badge" class="hidden sm:inline-block sticker-badge px-4 py-1.5 rounded-full bg-white font-black text-lg shrink-0"></span>
+                    </div>
+
+                    <div class="p-6 sm:p-8 space-y-6 bg-white">
+                        <div id="exp-image-container" class="hidden flex flex-col items-center">
+                            <div class="w-full max-w-xl bg-slate-100 rounded-2xl border-3 border-slate-900 shadow-[4px_4px_0_#1e293b] overflow-hidden cursor-zoom-in" onclick="openImageModal(document.getElementById('exp-image').src)">
+                                <img id="exp-image" src="" alt="解析圖" class="w-full h-auto max-h-[460px] object-contain mx-auto block">
+                            </div>
+                            <p class="text-sm font-bold text-slate-600 mt-2"><i class="fa-solid fa-magnifying-glass-plus mr-1"></i>點擊解析圖可放大檢視破綻</p>
+                        </div>
+
+                        <div class="comic-card-sm bg-amber-50 p-5 sm:p-6">
+                            <h4 class="font-black text-slate-900 text-xl sm:text-2xl mb-3 flex items-center gap-2">
+                                <span class="text-2xl">💡</span>
+                                觀察重點與真相解析
+                            </h4>
+                            <p id="exp-summary" class="text-slate-900 text-lg sm:text-xl leading-relaxed mb-4 font-bold"></p>
+                            <ul id="exp-points" class="space-y-3 text-lg text-slate-800 leading-relaxed list-disc list-inside font-medium"></ul>
+                        </div>
+
+                        <div id="exp-source-container" class="hidden flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-sky-100 border-3 border-slate-900 rounded-2xl p-5 shadow-[3px_3px_0_#1e293b]">
+                            <div class="flex items-center gap-3">
+                                <span class="text-3xl">🛡️</span>
+                                <div>
+                                    <p class="text-sm font-black text-sky-900">官方查證報告 / 參考來源</p>
+                                    <p id="exp-source-name" class="text-lg font-black text-slate-900">台灣事實查核中心</p>
+                                </div>
+                            </div>
+                            <a id="exp-source-link" href="#" target="_blank" rel="noopener noreferrer" class="comic-btn inline-flex items-center justify-center gap-2 px-5 py-3 bg-sky-400 hover:bg-sky-300 text-slate-900 text-lg font-black shrink-0">
+                                <span>閱讀報告</span>
+                                <i class="fa-solid fa-arrow-up-right-from-square"></i>
+                            </a>
+                        </div>
+
+                        <div class="pt-2 flex justify-end">
+                            <button onclick="nextQuestion()" id="next-btn" class="comic-btn w-full sm:w-auto px-10 py-4 bg-amber-300 hover:bg-amber-200 text-slate-900 text-2xl font-black flex items-center justify-center gap-3">
+                                <span>下一題</span>
+                                <i class="fa-solid fa-arrow-right"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 4. 結算成績畫面 -->
+            <section id="result-screen" class="hidden animate-pop">
+                <div class="comic-card overflow-hidden text-center">
+                    <div class="p-8 sm:p-10 bg-sky-200 border-b-4 border-slate-900">
+                        <div id="final-emoji" class="text-8xl mb-4 animate-float inline-block">🏆</div>
+                        <h2 class="text-3xl sm:text-4xl font-black text-slate-900 mb-3">挑戰完成！</h2>
+                        <p id="final-rank" class="text-indigo-900 font-black text-2xl mb-6">防詐達人</p>
+                        
+                        <div class="inline-flex items-baseline gap-2 bg-white px-10 py-4 rounded-3xl border-3 border-slate-900 shadow-[4px_4px_0_#1e293b]">
+                            <span id="final-score" class="text-6xl font-black text-slate-900">5</span>
+                            <span id="final-total" class="text-2xl font-black text-slate-600">/ 5 題</span>
+                        </div>
+                    </div>
+
+                    <div class="p-6 sm:p-8 text-left bg-white">
+                        <h3 class="font-black text-slate-900 text-2xl mb-4 flex items-center gap-2">
+                            <span>📋</span>
+                            本輪答題回顧
+                        </h3>
+                        <div id="review-list" class="space-y-3 mb-8"></div>
+
+                        <div class="flex flex-col sm:flex-row gap-4 justify-center">
+                            <button onclick="startGame(currentMode)" class="comic-btn px-8 py-4 bg-emerald-400 hover:bg-emerald-300 text-slate-900 text-xl font-black flex items-center justify-center gap-2">
+                                <i class="fa-solid fa-rotate-right"></i>
+                                <span>同關卡再玩一輪</span>
+                            </button>
+                            <button onclick="goHome()" class="comic-btn px-8 py-4 bg-amber-300 hover:bg-amber-200 text-slate-900 text-xl font-black flex items-center justify-center gap-2">
+                                <i class="fa-solid fa-house"></i>
+                                <span>換另一個關卡</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+        </div>
+    </main>
+
+    <!-- 圖片放大燈箱 Modal -->
+    <div id="image-modal" class="hidden fixed inset-0 z-50 bg-slate-900/90 backdrop-blur-sm flex items-center justify-center p-4" onclick="closeImageModal()">
+        <button class="absolute top-4 right-4 w-12 h-12 rounded-full bg-white border-3 border-slate-900 text-slate-900 flex items-center justify-center text-2xl font-black shadow-lg" onclick="closeImageModal()">
+            <i class="fa-solid fa-xmark"></i>
+        </button>
+        <img id="modal-img" src="" alt="放大圖片" class="max-w-full max-h-[90vh] object-contain rounded-2xl border-4 border-white shadow-2xl" onclick="event.stopPropagation()">
+    </div>
+
+    <footer class="text-center py-6 text-base text-slate-600 font-bold">
+        本網頁內容參考自台灣事實查核中心及各官方機構公開資訊，僅供媒體識讀與防詐教育宣導使用。
+    </footer>
+
+    <script>
+        /**
+         * 產生候選媒體路徑清單：
+         * 1. 原始檔名與 NFC/NFD 正規化（解決 macOS 中文檔名組合字元問題）
+         * 2. 常見子資料夾（images/, img/, media/, assets/, ./）
+         * 3. 常見副檔名互換（.jpg, .jpeg, .png, .webp）
+         */
+        function buildMediaCandidates(filename, isVideo = false) {
+            if (!filename) return [];
+            const clean = String(filename).trim();
+            const nfc = clean.normalize('NFC');
+            const nfd = clean.normalize('NFD');
+            const baseNames = Array.from(new Set([clean, nfc, nfd]));
+
+            const extRegex = /\.(jpg|jpeg|png|webp|mp4|webm)$/i;
+            const stem = clean.replace(extRegex, '');
+            const exts = isVideo ? ['.mp4', '.webm'] : ['.jpg', '.jpeg', '.png', '.webp'];
+
+            const variants = new Set(baseNames);
+            exts.forEach(ext => {
+                variants.add(`${stem}${ext}`);
+                variants.add(`${stem}${ext.toUpperCase()}`);
+            });
+
+            const folders = ['static/','./', 'static/images/', 'static/videos/', 'media/', 'assets/'];
+            const candidates = [];
+
+            folders.forEach(folder => {
+                variants.forEach(name => {
+                    const rawPath = `${folder}${name}`;
+                    candidates.push(rawPath);
+                    try {
+                        const encodedPath = encodeURI(rawPath);
+                        if (encodedPath !== rawPath) candidates.push(encodedPath);
+                    } catch (_) {}
+                });
+            });
+
+            return Array.from(new Set(candidates));
+        }
+
+        /**
+         * 圖片自動容錯載入器
+         */
+        function loadImageWithFallback(imgEl, filename, onAllFailed) {
+            const candidates = buildMediaCandidates(filename, false);
+            let idx = 0;
+
+            imgEl.onload = () => {
+                imgEl.dataset.loaded = 'true';
+            };
+
+            imgEl.onerror = () => {
+                idx++;
+                if (idx < candidates.length) {
+                    imgEl.src = candidates[idx];
+                } else {
+                    imgEl.dataset.loaded = 'false';
+                    if (typeof onAllFailed === 'function') onAllFailed(filename);
+                }
+            };
+
+            imgEl.dataset.loaded = 'false';
+            if (candidates.length > 0) {
+                imgEl.src = candidates[0];
+            } else if (typeof onAllFailed === 'function') {
+                onAllFailed(filename);
+            }
+        }
+
+        /**
+         * 影片自動容錯載入器
+         */
+        function loadVideoWithFallback(videoEl, filename, onAllFailed) {
+            const candidates = buildMediaCandidates(filename, true);
+            let idx = 0;
+
+            const tryNext = () => {
+                idx++;
+                if (idx < candidates.length) {
+                    videoEl.src = candidates[idx];
+                    videoEl.load();
+                } else if (typeof onAllFailed === 'function') {
+                    onAllFailed(filename);
+                }
+            };
+
+            videoEl.onerror = tryNext;
+            videoEl.onloadeddata = () => {
+                videoEl.onerror = null;
+            };
+
+            if (candidates.length > 0) {
+                videoEl.src = candidates[0];
+                videoEl.load();
+            } else if (typeof onAllFailed === 'function') {
+                onAllFailed(filename);
+            }
+        }
+
+        /**
+         * 題庫二：AI 照片 A / B 對決
+         */
+        const aiPairBank = [
+            {
+                id: 'ai-pair-1',
+                type: 'ab-image',
+                title: '市區淹水街景：哪一張是 AI 生成的？',
+                category: 'AI 照騙對決 #1',
+                trueMedia: '真1_1.jpg',
+                fakeMedia: '假1_2.jpg',
+                explainImage: '解析1.jpg',
+                summary: 'AI 生成的假圖在物理邏輯與建築細節上露餡了！',
+                points: [
+                    '水態不合理：市區淹水不會有像海邊一樣的浪花，馬路也不會左半邊乾燥、右半邊淹水。',
+                    '101 大樓外線條凹陷、模糊，與真實建築結構不同。',
+                    '路牌、招牌與背景糊在一起，且出現不存在的路面道路標示。'
+                ]
+            },
+            {
+                id: 'ai-pair-2',
+                type: 'ab-image',
+                title: '美國前總統拜登：哪一張是 AI 生成的？',
+                category: 'AI 照騙對決 #2',
+                trueMedia: '真2_1.jpg',
+                fakeMedia: '假2_2.jpg',
+                explainImage: '解析2.jpg',
+                summary: '看到名人做出極度反常的穿著或舉動，務必先懷疑是否為 AI 惡搞合成！',
+                points: [
+                    '假圖中連身泳裝的印花紋理混亂，拉鍊位置與肩帶設計非常怪異。',
+                    '人物臉部與手臂的光影邊緣生硬，與後方強烈陽光的城市背景脫節。',
+                    '真實新聞照中，雙手五指關節、煞車線與背景景深都很自然。'
+                ]
+            },
+            {
+                id: 'ai-pair-3',
+                type: 'ab-image',
+                title: '風景與戶外奇景：哪一張是 AI 生成的？',
+                category: 'AI 照騙對決 #3',
+                trueMedia: '真3_1.jpg',
+                fakeMedia: '假3_2.jpg',
+                explainImage: '解析3.jpg',
+                summary: '這是常見的「AI 視覺錯覺（藏圖）」假風景照！',
+                points: [
+                    '自然界幾乎不可能長出兩座大小、形狀如此完美對稱的圓形樹島。',
+                    '下方海上的圓形建築走道斷裂、屋頂結構混亂，無法實際通行。',
+                    '蠟筆小新大風箏雖然逗趣，但工作人員衣著與背景山脈非常連貫真實。'
+                ]
+            },
+            {
+                id: 'ai-pair-4',
+                type: 'ab-image',
+                title: '火災現場畫面：哪一張是 AI 生成的？',
+                category: 'AI 照騙對決 #4',
+                trueMedia: '真4_1.jpg',
+                fakeMedia: '假4_2.jpg',
+                explainImage: '解析4.jpg',
+                summary: '記住口訣：「看文字、看車牌、看招牌」，AI 最容易在繁體中文露餡！',
+                points: [
+                    '假圖左側藍色與紅色招牌上的中文字全部都是扭曲的鬼畫符亂碼。',
+                    '假圖前方兩輛汽車的車牌數字也糊成一片奇怪符號。',
+                    '真實照片右側柱子上的「顯祥科技」四個繁體中文字筆畫清晰工整！'
+                ]
+            },
+            // --- 新增三組 AI 影片辨識（上下對決） ---
+            {
+                id: 'ai-video-1',
+                type: 'ab-video',
+                title: '女子吃辣味料理：哪一段影片是 AI 生成的？',
+                category: 'AI 影片對決 #1',
+                media: 'vfake_1.mp4',
+                fakeSide: 'A', // A = 上方, B = 下方
+                explainImage: 'answer3.jpg',
+                fallbackText: '上下兩段影片皆為女子用筷子夾取辣味料理。上方影片字幕出現奇怪亂碼（如「高扙滋怚」），下方為真實拍攝畫面。',
+                summary: '答案是「上方」影片是 AI 生成的！',
+                points: [
+                    '字幕露餡：上方影片出現無法辨識的AI亂碼文字。',
+                    '動態細節：AI 生成的筷子夾取與食物拉絲動作較不連貫，臉部表情偏僵硬平滑。',
+                    '下方真實影片中，碗內湯汁、食物重量與手的動作都非常自然。'
+                ]
+            },
+            {
+                id: 'ai-video-2',
+                type: 'ab-video',
+                title: '吃漢堡 vs 吃炸雞：哪一段影片是 AI 生成的？',
+                category: 'AI 影片對決 #2',
+                media: 'vfake_2.mp4',
+                fakeSide: 'B', // B = 下方
+                explainImage: 'answer2.jpg',
+                fallbackText: '上方為雙馬尾女子吃炸雞塊，下方為雙馬尾女子雙手拿著兩個漢堡。',
+                summary: '答案是「下方」吃漢堡的影片是 AI 生成的！',
+                points: [
+                    '雙手與食物變形：下方影片中女子同時拿著兩個漢堡，咬下去時麵包與手指邊緣會出現怪異融合。',
+                    '芝麻與細節閃爍：AI 很難讓漢堡上每一顆芝麻在移動時都保持完全一致。',
+                    '上方吃炸雞的咀嚼、拿起醬料與手指關節動作非常真實自然。'
+                ]
+            },
+            {
+                id: 'ai-video-3',
+                type: 'ab-video',
+                title: '女子吃大盤麵（背後有熊貓玩偶）：哪一段是 AI？',
+                category: 'AI 影片對決 #3',
+                media: 'vfake_3.mp4',
+                fakeSide: 'A', // A = 上方
+                explainImage: 'answer1.jpg',
+                fallbackText: '上下兩段皆為女子吃大盤炒麵，左後方沙發上有熊貓玩偶。',
+                summary: '答案是「上方」影片是 AI 生成的！',
+                points: [
+                    '背景物件露餡：上方左後方的熊貓玩偶長得非常奇怪（甚至變成兩隻疊在一起的不合理造型）。',
+                    '拉麵線條：上方筷子夾起麵條時，麵條與嘴部的連接較不自然且缺乏真實物理重力感。',
+                    '下方真實影片中的熊貓玩偶輪廓、臉部表情與低頭吃麵動作都很連貫。'
+                ]
+            }
+        ];
+
+        /**
+         * 題庫一：真假訊息大考驗
+         */
+        const messageQuestionBank = [
+            {
+                id: 'fake-morning',
+                type: 'image',
+                title: '拒傳早安圖，裡面暗藏駭客程式？',
+                category: 'LINE 謠言',
+                media: '早安圖2.png',
+                isTrue: false,
+                fallbackText: '💥注意💥請大聲拒絕所有早安、午安、晚安、節慶、祈福...等等的問候圖片！暗藏中、美、俄、日「駭客」釣魚程式竊取個資，東森財經台已連播35集受害情形！',
+                summary: '這是流傳已久的網路謠言！單純傳送與接收「一般圖片檔（早安圖）」並不會因此中毒或被竊取個資。',
+                points: [
+                    '資安專家指出，只要圖片沒有夾帶「不明網址連結」或要求下載安裝 App，單純點開看圖是安全的。',
+                    '謠言常假借新聞台名義（例如「已連播35集」）來增加可信度，實際上並無此事。'
+                ],
+                sourceName: '台灣事實查核中心 - 早安圖暗藏駭客查核',
+                sourceUrl: 'https://tfc-taiwan.org.tw/fact-check-reports/migration-1598/'
+            },
+            {
+                id: 'fake-cold',
+                type: 'image',
+                title: '未來 3 天是 10 年來最冷冷氣團？',
+                category: '天氣謠言',
+                media: '冷氣團.jpg',
+                isTrue: false,
+                fallbackText: '🚨最速件!! 未來的 3 天是 10 年來最冷的冷氣團來報到。台大保健中心醫師提出警告... 老人家不建議洗澡，室內空調定溫 18 度。',
+                summary: '近日降溫雖達冷氣團等級，但並「非 10 年來最冷」！這是每年冬天都會重新瘋傳的誇大舊謠言。',
+                points: [
+                    '氣象署表示，這波冷空氣僅達一般大陸冷氣團等級，遠不及歷史上的強烈寒流，並非「10年最冷」。',
+                    '台大醫院保健中心過去也已澄清，並未發布此篇警告文宣。'
+                ],
+                sourceName: '台灣事實查核中心 - 冷氣團非10年最冷',
+                sourceUrl: 'https://tfc-taiwan.org.tw/fact-check-reports/cold-air-mass-not-coldest-in-10-years/'
+            },
+            {
+                id: 'fake-doctor',
+                type: 'image',
+                title: '吳明珠中醫師推薦抗皺眼霜？',
+                category: '名人詐騙',
+                media: '吳明珠.jpg',
+                isTrue: false,
+                fallbackText: '吳醫師親自認證，嚴選台灣五珍植萃配方！3天消眼袋、7天淡眼紋【台灣五珍抗皺緊緻眼霜】$1,098。',
+                summary: '這是詐騙集團利用 AI 深偽技術（Deepfake）與偽造圖片冒用吳明珠中醫師肖像，製作的一頁式詐騙廣告。',
+                points: [
+                    '吳明珠中醫師本人已公開澄清，從未代言或推薦該款眼霜。',
+                    '這類廣告常誇大療效（如「3天消眼袋」），並導向可疑的一頁式購物網站。'
+                ],
+                sourceName: '台灣事實查核中心 - 吳明珠AI深偽詐騙',
+                sourceUrl: 'https://tfc-taiwan.org.tw/fact-check-reports/dr-wu-mingzhu-ai-deepfake-skincare-scam-facts/'
+            },
+            {
+                id: 'fake-nhi',
+                type: 'image',
+                title: '健保卡使用異常即將暫停服務？',
+                category: '釣魚簡訊',
+                media: '健保卡.jpg',
+                isTrue: false,
+                fallbackText: '【衛生署福利部】您的健保卡使用異常，即將暫停所有健保服務，如有疑問請點擊以下連結諮詢線上客服。https://line.me/ti/p/...',
+                summary: '這是假冒健保署的釣魚詐騙訊息！政府機關不會透過簡訊附帶不明 LINE 連結通知停卡。',
+                points: [
+                    '破綻一：機構名稱寫錯！正確名稱是「衛生福利部」，不是「衛生署福利部」。',
+                    '破綻二：政府機關絕對不會要求民眾加入私人 LINE 帳號來處理健保卡問題。'
+                ],
+                sourceName: '台灣事實查核中心 - 健保卡異常詐騙',
+                sourceUrl: 'https://tfc-taiwan.org.tw/fact-check-reports/nhi-card-status-scam/'
+            },
+            {
+                id: 'fake-drink',
+                type: 'image',
+                title: '珍煮丹 60 元限時優惠碼大放送？',
+                category: '優惠券詐騙',
+                media: '飲料1.jpg',
+                isTrue: false,
+                fallbackText: '奶茶控先別滑走！🔥 60¥ 優惠碼限時放送！全門市通用，滿100元即可使用，條碼 0604123456789。',
+                summary: '這是假冒知名飲料店名義的假優惠券訊息，意圖誘導民眾點擊釣魚連結或騙取個資，珍煮丹官方並未推出此活動。',
+                points: [
+                    '破綻一：貨幣符號錯誤！台灣應使用「NT$」或「元」，圖中卻出現人民幣/日圓符號「¥」。',
+                    '破綻二：條碼數字竟然是假造的順號「0604123456789」。',
+                    '破綻三：發文帳號非官方藍勾勾認證帳號，優惠幅度也不合常理。'
+                ],
+                sourceName: '台灣事實查核中心 - 飲品兌換券詐騙',
+                sourceUrl: 'https://tfc-taiwan.org.tw/fact-check-reports/free-drink-coupon-scam/'
+            },
+            {
+                id: 'fake-shopee',
+                type: 'image',
+                title: '蝦皮通知帳號異常扣款 9 萬元？',
+                category: '釣魚簡訊',
+                media: '蝦皮.jpg',
+                isTrue: false,
+                fallbackText: '【蝦皮通知中心】帳號安全提醒：偵測到異常交易... 蝦皮購物卡總計金額 NT$90,000。如非本人操作，請務必於 23:59 前聯繫客服:@560xy...',
+                summary: '這是典型的「製造恐慌＋限時聯繫假客服」詐騙手法，目的是誘騙受害者加入假 LINE 官方帳號，進一步騙取銀行帳號或操作轉帳。',
+                points: [
+                    '蝦皮官方所有訂單與帳號異常通知，都會在「蝦皮 App 內」顯示，不會透過簡訊叫你加 LINE 處理。',
+                    '強調「大筆金額（9萬元）」與「今晚 23:59 前」，是為了製造時間壓力讓你來不及查證。',
+                    '請直接開啟自己的蝦皮 App 確認訂單，切勿聯繫簡訊內的 LINE ID。'
+                ],
+                sourceName: '台灣事實查核中心 - 蝦皮帳號異常詐騙',
+                sourceUrl: 'https://tfc-taiwan.org.tw/fact-check-reports/shopee-account-abnormality-scam-message/'
+            },
+            {
+                id: 'fake-pickup',
+                type: 'image',
+                title: '頭低於心臟撿東西會主動脈剝離？',
+                category: '健康謠言',
+                media: '撿東西.webp',
+                isTrue: false,
+                fallbackText: '頭不能低於心臟！當您東西掉到地上時，千萬別將頭低於心臟去撿東西，以防突發《主動脈剝離》而逝世！',
+                summary: '醫學專家指出，單純「低頭撿東西」並不會直接引發主動脈剝離。主動脈剝離最主要的危險因子是長期高血壓控制不良。',
+                points: [
+                    '蹲下撿東西確實對「保護腰椎」及「避免老年人頭暈」有幫助，但與主動脈剝離無直接因果關係。',
+                    '訊息將正確的日常保健姿勢與嚇人的重症錯誤連結。'
+                ],
+                sourceName: '台灣事實查核中心 - 撿東西主動脈剝離查核',
+                sourceUrl: 'https://tfc-taiwan.org.tw/fact-check-reports/migration-10989/'
+            },
+            {
+                id: 'true-fubon',
+                type: 'image',
+                title: '台北富邦銀行 2026 年 12 月信用卡帳單',
+                category: '官方 Email',
+                media: '富邦.png',
+                isTrue: true,
+                fallbackText: '寄件者：台北富邦銀行 <rs@cf.taipeifubon.com.tw>\n主旨：台北富邦銀行2026年12月信用卡帳單\n持卡人ID：A22****365',
+                summary: '這是一封真實的銀行官方電子帳單通知。可以從寄件者網域與隱碼個資來判斷真實性。',
+                points: [
+                    '寄件者官方網域為正確的「@cf.taipeifubon.com.tw」。',
+                    '信件內有正確顯示部分隱碼的持卡人身分證字號（A22****365）。',
+                    '語氣正常且無製造恐慌（沒有要求加個人 LINE）。'
+                ],
+                sourceName: '官方安全判讀準則',
+                sourceUrl: ''
+            },
+            {
+                id: 'true-invoice',
+                type: 'image',
+                title: '財政部電子發票雲端中獎通知',
+                category: '政府 Email',
+                media: '發票.png',
+                isTrue: true,
+                fallbackText: '寄件者：einvoice@einvoice.nat.gov.tw\n您的手機條碼(/R7***04S)已啟用自動匯款。獎金將於開獎日次月6日自動匯入。',
+                summary: '這是一封真實的政府電子發票中獎通知信，包含多項官方防詐特徵。',
+                points: [
+                    '寄件者結尾為台灣政府專屬網域「.gov.tw」。',
+                    '信件內不會提供不明的「領獎連結」要你輸入卡號，因為已設定自動匯款。',
+                    '明確顯示你的載具號碼與金融帳戶隱碼，方便核對。'
+                ],
+                sourceName: '財政部電子發票整合服務平台',
+                sourceUrl: ''
+            },
+            {
+                id: 'true-water',
+                type: 'image',
+                title: '臺北自來水事業處水費逾期簡訊',
+                category: '政府簡訊',
+                media: '自來水.jpg',
+                isTrue: true,
+                fallbackText: '091-臺北自來水事業處：新北市新店區寶橋路17巷8號4樓，水費金額706元已逾期。網址：https://mbr.water.gov.taipei/Pay/... 客服 02-87335678',
+                summary: '這是一則真實的臺北自來水事業處催繳通知簡訊，可從官方專屬網域與具體用水地址來辨識。',
+                points: [
+                    '網址使用真實的臺北市政府官方網域「water.gov.taipei」。',
+                    '清楚寫出正確的用水地址與實際欠費金額。',
+                    '若不放心，也可以直接撥打客服專線（02-87335678）核實。'
+                ],
+                sourceName: '臺北自來水事業處官方網站',
+                sourceUrl: ''
+            }
+        ];
+
+        // 遊戲狀態變數
+        let currentMode = 'message';
+        let currentQuiz = [];
+        let currentIndex = 0;
+        let score = 0;
+        let userAnswers = [];
+        let currentFakeSide = 'A';
+
+        // DOM 參照
+        const startScreen = document.getElementById('start-screen');
+        const quizScreen = document.getElementById('quiz-screen');
+        const explanationScreen = document.getElementById('explanation-screen');
+        const resultScreen = document.getElementById('result-screen');
+        const headerStats = document.getElementById('header-stats');
+        const progressContainer = document.getElementById('progress-container');
+        const progressBar = document.getElementById('progress-bar');
+
+        function shuffleArray(array) {
+            const arr = [...array];
+            for (let i = arr.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [arr[i], arr[j]] = [arr[j], arr[i]];
+            }
+            return arr;
+        }
+
+        function stopVideoIfPlaying() {
+            const video = document.getElementById('q-video');
+            if (video && !video.paused) {
+                video.pause();
+            }
+        }
+
+        function updateHeaderStats() {
+            document.getElementById('current-q-num').textContent = currentIndex + 1;
+            document.getElementById('current-score').textContent = score;
+            const total = currentQuiz.length || 1;
+            const percent = Math.round(((currentIndex + 1) / total) * 100);
+            progressBar.style.width = `${percent}%`;
+            document.getElementById('mode-badge').textContent = currentMode === 'message' ? '訊息辨識' : 'AI 照騙對決';
+        }
+
+        function startGame(mode) {
+            stopVideoIfPlaying();
+            currentMode = mode;
+            currentIndex = 0;
+            score = 0;
+            userAnswers = [];
+
+            if (mode === 'message') {
+                const trueItems = shuffleArray(messageQuestionBank.filter(q => q.isTrue));
+                const fakeItems = shuffleArray(messageQuestionBank.filter(q => !q.isTrue));
+                currentQuiz = shuffleArray([
+                    ...trueItems.slice(0, 2),
+                    ...fakeItems.slice(0, 3)
+                ]);
+            } else {
+                currentQuiz = shuffleArray(aiPairBank).slice(0, 5);
+            }
+
+            startScreen.classList.add('hidden');
+            explanationScreen.classList.add('hidden');
+            resultScreen.classList.add('hidden');
+            quizScreen.classList.remove('hidden');
+            headerStats.classList.remove('hidden');
+            progressContainer.classList.remove('hidden');
+
+            updateHeaderStats();
+            loadQuestion();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function loadQuestion() {
+            stopVideoIfPlaying();
+            const q = currentQuiz[currentIndex];
+            document.getElementById('q-category').textContent = q.category;
+            document.getElementById('q-title').textContent = q.title;
+            document.getElementById('fallback-card').classList.add('hidden');
+            document.getElementById('video-wrapper').classList.add('hidden');
+            document.getElementById('ab-a-missing').classList.add('hidden');
+            document.getElementById('ab-b-missing').classList.add('hidden');
+
+            if (currentMode === 'message') {
+                document.getElementById('ab-wrapper').classList.add('hidden');
+                document.getElementById('ab-buttons').classList.add('hidden');
+                document.getElementById('msg-buttons').classList.remove('hidden');
+                document.getElementById('quiz-prompt').innerHTML = '請問這則訊息是 <span class="text-emerald-700">真的</span> 還是 <span class="text-rose-600">假的</span>？';
+
+                document.getElementById('fallback-filename').textContent = q.media;
+                document.getElementById('fallback-text').textContent = q.fallbackText || '';
+
+                if (q.type === 'video') {
+                    document.getElementById('image-wrapper').classList.add('hidden');
+                    const videoWrapper = document.getElementById('video-wrapper');
+                    const video = document.getElementById('q-video');
+                    videoWrapper.classList.remove('hidden');
+                    loadVideoWithFallback(video, q.media, () => {
+                        videoWrapper.classList.add('hidden');
+                        document.getElementById('fallback-card').classList.remove('hidden');
+                    });
+                } else {
+                    const imgWrapper = document.getElementById('image-wrapper');
+                    const imgEl = document.getElementById('q-image');
+                    imgWrapper.classList.remove('hidden');
+                    loadImageWithFallback(imgEl, q.media, () => {
+                        imgWrapper.classList.add('hidden');
+                        document.getElementById('fallback-card').classList.remove('hidden');
+                    });
+                }
+            } else {
+                document.getElementById('image-wrapper').classList.add('hidden');
+                document.getElementById('msg-buttons').classList.add('hidden');
+                document.getElementById('ab-buttons').classList.remove('hidden');
+
+                const btnALabel = document.getElementById('btn-ab-a-label');
+                const btnBLabel = document.getElementById('btn-ab-b-label');
+
+                if (q.type === 'ab-video') {
+                    // 上下對決 AI 影片題
+                    document.getElementById('ab-wrapper').classList.add('hidden');
+                    const videoWrapper = document.getElementById('video-wrapper');
+                    const video = document.getElementById('q-video');
+                    document.getElementById('fallback-filename').textContent = q.media;
+                    document.getElementById('fallback-text').textContent = q.fallbackText || '';
+
+                    currentFakeSide = q.fakeSide;
+                    document.getElementById('quiz-prompt').innerHTML = '請問影片中 <span class="text-amber-600">上方</span> 還是 <span class="text-sky-600">下方</span> 是 <strong>AI 生成的假影片</strong>？';
+                    btnALabel.textContent = '上方是 AI';
+                    btnBLabel.textContent = '下方是 AI';
+
+                    videoWrapper.classList.remove('hidden');
+                    loadVideoWithFallback(video, q.media, () => {
+                        videoWrapper.classList.add('hidden');
+                        document.getElementById('fallback-card').classList.remove('hidden');
+                    });
+                } else {
+                    // 左右對決 AI 圖片題
+                    document.getElementById('video-wrapper').classList.add('hidden');
+                    document.getElementById('ab-wrapper').classList.remove('hidden');
+                    document.getElementById('quiz-prompt').innerHTML = '請問 <span class="text-amber-600">選項 A</span> 還是 <span class="text-sky-600">選項 B</span> 是 <strong>AI 生成的假圖</strong>？';
+                    btnALabel.textContent = '選 A 是 AI 假圖';
+                    btnBLabel.textContent = '選 B 是 AI 假圖';
+
+                    const isAFake = Math.random() < 0.5;
+                    currentFakeSide = isAFake ? 'A' : 'B';
+                    const fileA = isAFake ? q.fakeMedia : q.trueMedia;
+                    const fileB = isAFake ? q.trueMedia : q.fakeMedia;
+
+                    const imgA = document.getElementById('ab-img-a');
+                    const imgB = document.getElementById('ab-img-b');
+                    const missA = document.getElementById('ab-a-missing');
+                    const missB = document.getElementById('ab-b-missing');
+
+                    loadImageWithFallback(imgA, fileA, (fname) => {
+                        missA.textContent = `未找到圖片：${fname}（請確認檔案與 HTML 在同一層或 images/ 資料夾）`;
+                        missA.classList.remove('hidden');
+                    });
+
+                    loadImageWithFallback(imgB, fileB, (fname) => {
+                        missB.textContent = `未找到圖片：${fname}（請確認檔案與 HTML 在同一層或 images/ 資料夾）`;
+                        missB.classList.remove('hidden');
+                    });
+                }
+            }
+
+            updateHeaderStats();
+        }
+
+        function nextQuestion() {
+            currentIndex++;
+            if (currentIndex < currentQuiz.length) {
+                explanationScreen.classList.add('hidden');
+                quizScreen.classList.remove('hidden');
+                loadQuestion();
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            } else {
+                showFinalResults();
+            }
+        }
+
+        function showFinalResults() {
+            explanationScreen.classList.add('hidden');
+            quizScreen.classList.add('hidden');
+            resultScreen.classList.remove('hidden');
+
+            const total = currentQuiz.length;
+            document.getElementById('final-score').textContent = score;
+            document.getElementById('final-total').textContent = `/ ${total} 題`;
+
+            const emojiEl = document.getElementById('final-emoji');
+            const rankEl = document.getElementById('final-rank');
+
+            if (score === total) {
+                emojiEl.textContent = '🏆';
+                rankEl.textContent = '滿分神眼！超級防詐達人！';
+            } else if (score >= Math.ceil(total * 0.6)) {
+                emojiEl.textContent = '🌟';
+                rankEl.textContent = '眼力很棒！大部分都識破了！';
+            } else {
+                emojiEl.textContent = '💪';
+                rankEl.textContent = '再接再厲！多練習就會更敏銳喔！';
+            }
+
+            const reviewList = document.getElementById('review-list');
+            reviewList.innerHTML = '';
+            userAnswers.forEach((item, idx) => {
+                const div = document.createElement('div');
+                div.className = `p-4 rounded-2xl border-3 border-slate-900 flex items-center justify-between gap-3 ${item.isCorrect ? 'bg-emerald-100' : 'bg-rose-100'}`;
+                div.innerHTML = `
+                    <div class="flex items-center gap-3">
+                        <span class="text-2xl">${item.isCorrect ? '✅' : '❌'}</span>
+                        <div>
+                            <p class="font-black text-slate-900 text-lg">第 ${idx + 1} 題：${item.question.title}</p>
+                            <p class="text-base font-bold text-slate-700">${item.isCorrect ? '回答正確' : '回答錯誤'}</p>
+                        </div>
+                    </div>
+                `;
+                reviewList.appendChild(div);
+            });
+
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function goHome() {
+            stopVideoIfPlaying();
+            quizScreen.classList.add('hidden');
+            explanationScreen.classList.add('hidden');
+            resultScreen.classList.add('hidden');
+            headerStats.classList.add('hidden');
+            progressContainer.classList.add('hidden');
+            startScreen.classList.remove('hidden');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function submitAnswer(userSaysTrue) {
+            const q = currentQuiz[currentIndex];
+            const isCorrect = (userSaysTrue === q.isTrue);
+            if (isCorrect) score++;
+
+            userAnswers.push({
+                question: q,
+                userChoice: userSaysTrue,
+                isCorrect: isCorrect
+            });
+
+            updateHeaderStats();
+            showExplanation(q, isCorrect);
+        }
+
+        function submitABAnswer(chosenSide) {
+            const q = currentQuiz[currentIndex];
+            const isCorrect = (chosenSide === currentFakeSide);
+            if (isCorrect) score++;
+
+            userAnswers.push({
+                question: q,
+                userChoice: chosenSide,
+                correctSide: currentFakeSide,
+                isCorrect: isCorrect
+            });
+
+            updateHeaderStats();
+            showExplanation(q, isCorrect);
+        }
+
+        function showExplanation(q, isCorrect) {
+            quizScreen.classList.add('hidden');
+            explanationScreen.classList.remove('hidden');
+
+            const banner = document.getElementById('result-banner');
+            const icon = document.getElementById('result-icon');
+            const heading = document.getElementById('result-heading');
+            const subtext = document.getElementById('result-subtext');
+            const badge = document.getElementById('answer-badge');
+
+            const truthLabel = currentMode === 'message'
+                ? (q.isTrue ? '真訊息（官方正確）' : '假訊息（詐騙／謠言）')
+                : (q.type === 'ab-video'
+                    ? `${currentFakeSide === 'A' ? '上方' : '下方'}是 AI 生成假影片`
+                    : `選項 ${currentFakeSide} 是 AI 生成假圖`);
+
+            if (isCorrect) {
+                banner.className = 'p-6 text-slate-900 border-b-4 border-slate-900 flex items-center justify-between gap-4 bg-emerald-300';
+                icon.innerHTML = '🎉';
+                heading.textContent = '答對了！眼力超棒！';
+                subtext.textContent = currentMode === 'message' ? `這確實是「${truthLabel}」。` : `沒錯！${truthLabel}。`;
+                badge.textContent = '+1 分';
+            } else {
+                banner.className = 'p-6 text-slate-900 border-b-4 border-slate-900 flex items-center justify-between gap-4 bg-rose-300';
+                icon.innerHTML = '🧐';
+                heading.textContent = '可惜，差一點點！';
+                subtext.textContent = `正確答案：${truthLabel}。`;
+                badge.textContent = '記住破綻喔！';
+            }
+
+            const expImgContainer = document.getElementById('exp-image-container');
+            const expImg = document.getElementById('exp-image');
+            if (q.explainImage) {
+                expImgContainer.classList.remove('hidden');
+                loadImageWithFallback(expImg, q.explainImage, () => {
+                    expImgContainer.classList.add('hidden');
+                });
+            } else {
+                expImgContainer.classList.add('hidden');
+            }
+
+            document.getElementById('exp-summary').textContent = q.summary;
+            const pointsList = document.getElementById('exp-points');
+            pointsList.innerHTML = '';
+            q.points.forEach(pt => {
+                const li = document.createElement('li');
+                li.textContent = pt;
+                pointsList.appendChild(li);
+            });
+
+            const sourceContainer = document.getElementById('exp-source-container');
+            if (q.sourceUrl) {
+                sourceContainer.classList.remove('hidden');
+                document.getElementById('exp-source-name').textContent = q.sourceName;
+                document.getElementById('exp-source-link').href = q.sourceUrl;
+            } else {
+                sourceContainer.classList.add('hidden');
+            }
+
+            const nextBtn = document.getElementById('next-btn');
+            if (currentIndex < currentQuiz.length - 1) {
+                nextBtn.innerHTML = '<span>下一題</span> <i class="fa-solid fa-arrow-right"></i>';
+            } else {
+                nextBtn.innerHTML = '<span>看總成績</span> <i class="fa-solid fa-trophy"></i>';
+            }
+
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function openImageModal(src) {
+            if (!src) return;
+            const modal = document.getElementById('image-modal');
+            document.getElementById('modal-img').src = src;
+            modal.classList.remove('hidden');
+            document.body.style.overflow = 'hidden';
+        }
+
+        function closeImageModal() {
+            const modal = document.getElementById('image-modal');
+            modal.classList.add('hidden');
+            document.body.style.overflow = '';
+        }
+    </script>
+</body>
+</html>
